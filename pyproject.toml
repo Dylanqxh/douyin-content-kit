@@ -28,11 +28,12 @@ dependencies = [
 [project.optional-dependencies]
 # 本地语音转录（免费离线，推荐）
 # av<14：faster-whisper 1.2.x 与 av 14+ 不兼容（metadata_errors 参数被移除）
-transcribe = ["faster-whisper>=1.0.0", "av>=11,<14"]
+# imageio-ffmpeg：自带 ffmpeg 二进制，用于从视频中抽取音频（避免保留几十 MB 视频）
+transcribe = ["faster-whisper>=1.0.0", "av>=11,<14", "imageio-ffmpeg>=0.4.9"]
 # MCP server（接入 WorkBuddy / Claude / Cursor 等）
 mcp = ["mcp>=1.0.0,<2.0.0"]
 # 全量安装
-all = ["faster-whisper>=1.0.0", "av>=11,<14", "mcp>=1.0.0,<2.0.0"]
+all = ["faster-whisper>=1.0.0", "av>=11,<14", "imageio-ffmpeg>=0.4.9", "mcp>=1.0.0,<2.0.0"]
 
 [project.scripts]
 douyin-kit = "douyin_kit.cli:main"

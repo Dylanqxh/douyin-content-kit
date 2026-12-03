@@ -167,5 +167,46 @@ class Transcriber:
             return self._transcribe_api(media)
         return self._transcribe_local(media)
 
+    # ── 带诊断的转录 ────────────────────────────────────────────
+    @staticmethod
+    def has_audio_stream(media: str | Path) -> bool:
+        """判断媒体文件是否包含音轨。"""
+        try:
+            import av  # faster-whisper 的依赖，local 后端下一定存在
+
+            with av.open(str(media)) as container:
+                return len(container.streams.audio) > 0
+        except Exception:  # noqa: BLE001
+            return True  # 无法判断时按「有音轨」处理
+
+    def transcribe_with_diagnosis(self, media: str | Path) -> tuple[list[Segment], str]:
+        """转录并给出「结果为空」的原因。
+
+        返回 (segments, note)，note 为空表示正常。
+        三种空结果要区分开，否则用户不知道该信谁：
+          1. 文件根本没有音轨（图文/默片）
+          2. 有音轨但没有人声（纯音乐、环境音）
+          3. 有微弱人声被 VAD 滤掉（VAD 误杀）
+        """
+        media = Path(media)
+        segments = self.transcribe(media)
+        if segments:
+            return segments, ""
+
+        if not self.has_audio_stream(media):
+            return [], "视频不含音轨，无可转录内容"
+
+        # 关掉 VAD 再试一次，用来区分「本来就没人声」和「VAD 误杀」
+        original = self.vad_filter
+        try:
+            self.vad_filter = False
+            raw = self.transcribe(media)
+        finally:
+            self.vad_filter = original
+
+        if raw:
+            return [], f"检测到音频但未识别出人声（疑似纯音乐/环境音，共 {len(raw)} 段弱信号）"
+        return [], "音频中未检测到人声"
+
     def plain_text(self, segments: list[Segment]) -> str:
         return "\n".join(s.text for s in segments)

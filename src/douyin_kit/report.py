@@ -32,8 +32,12 @@ def build_markdown(
     frames: list[dict[str, Any]],
     image_prefix: str = "images",
     title: Optional[str] = None,
+    note: str = "",
 ) -> str:
-    """生成 Markdown 文本。frames 需含 t 与 path（Path），path 已在 image_prefix 下。"""
+    """生成 Markdown 文本。frames 需含 t 与 path（Path），path 已在 image_prefix 下。
+
+    note 用于说明「转录为空」的具体原因（无音轨 / 纯音乐 / 未识别人声）。
+    """
     name = title or meta.get("title") or meta.get("id") or "抖音视频"
     lines: list[str] = []
 
@@ -96,7 +100,7 @@ def build_markdown(
         for s in segments:
             lines.append(f"- **[{fmt_ts(s.start)} → {fmt_ts(s.end)}]** {s.text}")
     else:
-        lines.append("_（未转录或未检测到语音）_")
+        lines.append(f"_{note or '未转录或未检测到语音'}_")
     lines.append("")
 
     lines.append("---")

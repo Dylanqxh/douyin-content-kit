@@ -112,17 +112,21 @@ async def extract_video(url: str, frames: int = 8, model: str = "small") -> str:
     shots = await ex.screenshot_at(points, img_dir)
 
     segments = []
+    note = ""
     src = meta.get("merged_url") or meta.get("audio_url")
     if src:
         ext = "mp4" if src == meta.get("merged_url") else "m4a"
         try:
             media = await ex.download_media(src, media_dir / f"media.{ext}")
+            if media.suffix == ".mp4":
+                media = ex.extract_audio(media)
             tr = Transcriber(model_size=model, language="zh")
-            segments = tr.transcribe(media)
+            segments, note = tr.transcribe_with_diagnosis(media)
         except Exception as exc:  # noqa: BLE001
             logger.warning("转录失败: %s", exc)
+            note = f"转录失败：{exc}"
 
-    md = build_markdown(meta, segments, shots)
+    md = build_markdown(meta, segments, shots, note=note)
     report = out / "report.md"
     report.write_text(md, encoding="utf-8")
     (out / "meta.json").write_text(json.dumps(meta, ensure_ascii=False, indent=2), encoding="utf-8")

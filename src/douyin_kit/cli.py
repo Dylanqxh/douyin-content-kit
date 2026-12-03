@@ -162,9 +162,11 @@ def video() -> None:
 @click.option("--api-key", default=None, help="API 后端 Key（或用 OPENAI_API_KEY）")
 @click.option("--api-base", default=None, help="API 后端 Base URL（或用 OPENAI_BASE_URL）")
 @click.option("--language", default="zh", help="转录语言")
+@click.option("--keep-video", is_flag=True, help="保留下载的原始视频（默认抽完音频即删除）")
 def video_extract(
     url: str, out: Path, at: str | None, frames: int, no_transcribe: bool,
-    backend: str, model: str, api_key: str | None, api_base: str | None, language: str,
+    backend: str, model: str, api_key: str | None, api_base: str | None,
+    language: str, keep_video: bool,
 ) -> None:
     """一键提取视频：截图 + 转录 + 生成 Markdown 报告。"""
 
@@ -207,22 +209,29 @@ def video_extract(
                 click.echo(f"→ 下载媒体（{ext}）…")
                 try:
                     media_path = await ex.download_media(src_url, media_dir / f"media.{ext}")
+                    if media_path.suffix == ".mp4":
+                        click.echo("→ 抽取音频（压缩体积）…")
+                        media_path = ex.extract_audio(media_path, keep_video=keep_video)
                 except Exception as exc:  # noqa: BLE001
                     click.echo(f"⚠ 媒体下载失败：{exc}")
 
-        segments = []
+        segments: list = []
+        note = ""
         if media_path:
             click.echo(f"→ 转录（backend={backend}, model={model}）…首次运行会下载模型")
             tr = Transcriber(
                 backend=backend, model_size=model, language=language,
                 api_key=api_key, api_base=api_base,
             )
-            segments = tr.transcribe(media_path)
-            click.echo(f"  转录片段：{len(segments)}")
+            segments, note = tr.transcribe_with_diagnosis(media_path)
+            if note:
+                click.echo(f"  ⚠ {note}")
+            else:
+                click.echo(f"  转录片段：{len(segments)}")
 
         await bm.close()
 
-        md = build_markdown(meta, segments, shots, image_prefix="images")
+        md = build_markdown(meta, segments, shots, image_prefix="images", note=note)
         report_path = work / "report.md"
         report_path.write_text(md, encoding="utf-8")
         (work / "meta.json").write_text(

@@ -22,6 +22,7 @@ import asyncio
 import datetime as _dt
 import logging
 import re
+import subprocess
 from pathlib import Path
 from typing import Any, Callable, Optional
 
@@ -256,6 +257,45 @@ class VideoExtractor:
         out_path.write_bytes(data)
         logger.info("已下载 %s (%d KB)", out_path.name, len(data) // 1024)
         return out_path
+
+    # ── 音频抽取 ──────────────────────────────────────────────────
+    @staticmethod
+    def extract_audio(video_path: Path, keep_video: bool = False) -> Path:
+        """用 ffmpeg 从视频里抽出音频，避免保留几十 MB 的视频文件。
+
+        3 分钟的合流视频通常 50~90MB，抽出 64kbps 音频后只有 2~3MB。
+        依赖 imageio-ffmpeg（自带 ffmpeg 二进制）；未安装则原样返回。
+        """
+        try:
+            import imageio_ffmpeg  # type: ignore
+        except ImportError:
+            logger.debug("未安装 imageio-ffmpeg，跳过音频抽取")
+            return video_path
+
+        ff = imageio_ffmpeg.get_ffmpeg_exe()
+        out = video_path.with_suffix(".m4a")
+        cmd = [
+            ff, "-y", "-i", str(video_path),
+            "-vn", "-acodec", "aac", "-b:a", "64k", str(out),
+        ]
+        try:
+            proc = subprocess.run(cmd, capture_output=True, text=True, timeout=300)
+        except Exception as exc:  # noqa: BLE001
+            logger.warning("音频抽取异常，保留原视频：%s", exc)
+            return video_path
+
+        if proc.returncode != 0 or not out.exists():
+            logger.warning("音频抽取失败，保留原视频：%s", (proc.stderr or "")[-160:])
+            return video_path
+
+        if not keep_video:
+            try:
+                video_path.unlink()
+            except OSError:
+                pass
+
+        logger.info("已抽取音频：%s（%d KB）", out.name, out.stat().st_size // 1024)
+        return out
 
     # ── 默认截帧时间点 ────────────────────────────────────────────
     @staticmethod

@@ -154,8 +154,11 @@ output/
     │   ├── frame_020.92s.png
     │   └── ...
     └── media/
-        └── media.m4a          ← 下载的音频（可复用）
+        └── media.m4a          ← 抽出的音频（自动从视频压缩，约 2~3MB）
 ```
+
+> 下载的合流视频通常有几十 MB，工具会用 ffmpeg **立即抽出音频后删除原视频**，
+> 磁盘只留几 MB 的 `media.m4a`。需要保留原视频时加 `--keep-video`。
 
 ### 报告里的「分镜表」
 
@@ -198,6 +201,7 @@ output/
 | `--at 0,5,15` | 指定截图时间点（秒） | — |
 | `--frames N` | 未指定 `--at` 时均匀截取帧数 | `8` |
 | `--no-transcribe` | 只截图不转录（更快） | `false` |
+| `--keep-video` | 保留下载的原始视频（默认抽完音频即删除） | `false` |
 | `--backend local\|api` | 转录后端 | `local` |
 | `--model NAME` | 模型名或本地模型目录 | `small` |
 | `--language zh` | 转录语言 | `zh` |
