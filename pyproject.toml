@@ -1,0 +1,49 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "douyin-content-kit"
+version = "0.1.0"
+description = "抖音内容工具箱：私信收发 · 视频解析 · 关键帧截图 · 语音转录 · Markdown 报告生成"
+readme = "README.md"
+requires-python = ">=3.10"
+license = { text = "MIT" }
+authors = [{ name = "douyin-content-kit contributors" }]
+keywords = ["douyin", "playwright", "whisper", "asr", "mcp", "scraping", "automation"]
+classifiers = [
+    "Programming Language :: Python :: 3",
+    "License :: OSI Approved :: MIT License",
+    "Operating System :: OS Independent",
+    "Topic :: Multimedia :: Video",
+    "Topic :: Internet",
+]
+
+dependencies = [
+    "playwright>=1.40.0",
+    "click>=8.1.0",
+    "httpx>=0.24.0",
+]
+
+[project.optional-dependencies]
+# 本地语音转录（免费离线，推荐）
+# av<14：faster-whisper 1.2.x 与 av 14+ 不兼容（metadata_errors 参数被移除）
+transcribe = ["faster-whisper>=1.0.0", "av>=11,<14"]
+# MCP server（接入 WorkBuddy / Claude / Cursor 等）
+mcp = ["mcp>=1.0.0,<2.0.0"]
+# 全量安装
+all = ["faster-whisper>=1.0.0", "av>=11,<14", "mcp>=1.0.0,<2.0.0"]
+
+[project.scripts]
+douyin-kit = "douyin_kit.cli:main"
+
+[project.urls]
+Homepage = "https://github.com/your-name/douyin-content-kit"
+Repository = "https://github.com/your-name/douyin-content-kit"
+Issues = "https://github.com/your-name/douyin-content-kit/issues"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.package-data]
+douyin_kit = ["py.typed"]
