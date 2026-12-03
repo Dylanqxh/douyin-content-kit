@@ -82,6 +82,21 @@ def test_transcriber_vad_flag():
     assert Transcriber(vad_filter=False).vad_filter is False
 
 
+def test_ocr_noise_filter():
+    """OCR 噪音过滤：UI 文案/话题标签/纯数字/英文小字应被丢弃。"""
+    from douyin_kit.ocr import OcrEngine
+
+    assert OcrEngine._is_noise("#话题标签")
+    assert OcrEngine._is_noise("@某用户")
+    assert OcrEngine._is_noise("12345")
+    assert OcrEngine._is_noise("1s后循环播放当前视频")
+    assert OcrEngine._is_noise("Abas ofmodhicosts an RMBatthe suparmarket,")
+    assert OcrEngine._is_noise("关注")
+    # 真正的字幕内容要保留
+    assert not OcrEngine._is_noise("不搅匀就煮，会结干粉粒")
+    assert not OcrEngine._is_noise("超市30一盒麻薯")
+
+
 if __name__ == "__main__":
     test_fmt_ts()
     test_default_points()
@@ -89,4 +104,5 @@ if __name__ == "__main__":
     test_build_markdown_without_segments()
     test_build_markdown_with_note()
     test_transcriber_vad_flag()
+    test_ocr_noise_filter()
     print("✅ 全部冒烟测试通过")

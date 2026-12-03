@@ -77,15 +77,34 @@ def build_markdown(
         lines.append("## 分镜表")
         lines.append("")
         ok_frames = [f for f in frames if f.get("ok")]
-        if segments:
+        has_ocr = any((f.get("text") or "").strip() for f in ok_frames)
+
+        if segments and has_ocr:
+            lines.append("| 时间点 | 截图 | 画面文字（OCR） | 该时刻口播（转录） |")
+            lines.append("|---|---|---|---|")
+            for fr in ok_frames:
+                rel = f"{image_prefix}/{Path(fr['path']).name}"
+                ocr = (fr.get("text") or "").replace("|", "\\|")
+                say = _pick_text(segments, fr["t"]).replace("|", "\\|")
+                lines.append(
+                    f"| {fmt_ts(fr['t'])} | ![{fmt_ts(fr['t'])}]({rel}) | {ocr} | {say} |"
+                )
+        elif segments:
             lines.append("| 时间点 | 截图 | 该时刻口播（转录） |")
             lines.append("|---|---|---|")
             for fr in ok_frames:
                 rel = f"{image_prefix}/{Path(fr['path']).name}"
-                text = _pick_text(segments, fr["t"]).replace("|", "\\|")
-                lines.append(f"| {fmt_ts(fr['t'])} | ![{fmt_ts(fr['t'])}]({rel}) | {text} |")
+                say = _pick_text(segments, fr["t"]).replace("|", "\\|")
+                lines.append(f"| {fmt_ts(fr['t'])} | ![{fmt_ts(fr['t'])}]({rel}) | {say} |")
+        elif has_ocr:
+            # 没有口播但有画面文字：对教程/演示类视频依然有信息量
+            lines.append("| 时间点 | 截图 | 画面文字（OCR） |")
+            lines.append("|---|---|---|")
+            for fr in ok_frames:
+                rel = f"{image_prefix}/{Path(fr['path']).name}"
+                ocr = (fr.get("text") or "").replace("|", "\\|")
+                lines.append(f"| {fmt_ts(fr['t'])} | ![{fmt_ts(fr['t'])}]({rel}) | {ocr} |")
         else:
-            # 未转录时只输出两列，避免出现大片空单元格
             lines.append("| 时间点 | 截图 |")
             lines.append("|---|---|")
             for fr in ok_frames:

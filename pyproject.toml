@@ -30,10 +30,18 @@ dependencies = [
 # av<14：faster-whisper 1.2.x 与 av 14+ 不兼容（metadata_errors 参数被移除）
 # imageio-ffmpeg：自带 ffmpeg 二进制，用于从视频中抽取音频（避免保留几十 MB 视频）
 transcribe = ["faster-whisper>=1.0.0", "av>=11,<14", "imageio-ffmpeg>=0.4.9"]
+# 画面文字识别（RapidOCR，纯 CPU，自带中文模型）
+ocr = ["rapidocr-onnxruntime>=1.3.0"]
 # MCP server（接入 WorkBuddy / Claude / Cursor 等）
 mcp = ["mcp>=1.0.0,<2.0.0"]
 # 全量安装
-all = ["faster-whisper>=1.0.0", "av>=11,<14", "imageio-ffmpeg>=0.4.9", "mcp>=1.0.0,<2.0.0"]
+all = [
+    "faster-whisper>=1.0.0",
+    "av>=11,<14",
+    "imageio-ffmpeg>=0.4.9",
+    "rapidocr-onnxruntime>=1.3.0",
+    "mcp>=1.0.0,<2.0.0",
+]
 
 [project.scripts]
 douyin-kit = "douyin_kit.cli:main"
