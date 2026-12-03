@@ -62,7 +62,9 @@ class VideoExtractor:
 
         def on_resp(r):
             u = r.url
-            if "media-audio" in u or "ve-15" in u or "media-video" in u:
+            # 不限定具体路径：不同视频可能用 media-audio / ve-15 / media-video 等，
+            # 统一收集 douyinvod 域名下的请求，再按类型归类。
+            if "douyinvod" in u:
                 flows.append(u)
 
         async def on_detail(r):
@@ -78,6 +80,15 @@ class VideoExtractor:
         await self.browser.navigate(url)
         await asyncio.sleep(wait)
 
+        # 部分视频进入页面后不会自动播放，媒体流就不会加载、seek 也无效。
+        # 此时主动静音播放一次，再等几秒让流出现。
+        if not any("douyinvod" in u for u in flows):
+            idx = await self._find_video_index()
+            if idx >= 0:
+                logger.info("未捕获媒体流，尝试强制播放…")
+                await self._ensure_playing(idx)
+                await asyncio.sleep(4)
+
         page_url = self.browser.page.url
         m = _VID_RE.search(page_url)
         vid = m.group(1) if m else ""
@@ -89,7 +100,12 @@ class VideoExtractor:
         ct = ad.get("create_time")
 
         audio_url = next((u for u in reversed(flows) if "media-audio" in u), None)
-        merged_url = next((u for u in reversed(flows) if "ve-15" in u), None)
+        # 视频流路径有多种变体：tos-cn-ve-15、tos-cn-ve-0015c800 等。
+        # 优先选 /video/tos/ 的完整流；mps-cdn 多为分片，下载后往往无法直接转录。
+        merged_url = next(
+            (u for u in reversed(flows) if "/video/tos/" in u),
+            None,
+        ) or next((u for u in reversed(flows) if "media-video" in u), None)
 
         return {
             "id": vid,
@@ -109,35 +125,100 @@ class VideoExtractor:
             "flows": len(flows),
         }
 
+    # ── 视频播放控制 ─────────────────────────────────────────────
+    async def _find_video_index(self) -> int:
+        """返回页面上第一个可用的 <video> 索引，找不到返回 -1。"""
+        idx = await self.browser.page.evaluate(
+            "() => Array.from(document.querySelectorAll('video'))"
+            ".findIndex(v => v.readyState >= 2 || (v.duration || 0) > 0)"
+        )
+        return idx if idx is not None else -1
+
+    async def _ensure_playing(self, idx: int) -> bool:
+        """确保视频处于播放状态（静音）。
+
+        未播放的视频不会请求媒体流，`currentTime` 也拖不动，
+        截出来只会是封面 + 播放按钮。这是跨类型测试中发现的真实问题。
+        """
+        try:
+            state = await self.browser.page.evaluate(
+                """async (i) => {
+                    const v = document.querySelectorAll('video')[i];
+                    if (!v) return {ok: false, reason: 'no video'};
+                    v.muted = true;
+                    if (v.paused) {
+                        try { await v.play(); }
+                        catch (e) { return {ok: false, reason: String(e)}; }
+                    }
+                    await new Promise(r => setTimeout(r, 1200));
+                    return {ok: true, paused: v.paused, ready: v.readyState, dur: v.duration};
+                }""",
+                idx,
+            )
+            logger.debug("播放状态: %s", state)
+            return bool(state.get("ok"))
+        except Exception as exc:  # noqa: BLE001
+            logger.warning("强制播放失败: %s", exc)
+            return False
+
+    async def _hide_player_ui(self) -> None:
+        """隐藏播放器浮层（静音提示、播放按钮等），避免污染截图。
+
+        静音自动播放时抖音会在右下角显示「因浏览器限制，当前为静音」，
+        正好压在字幕位置上，必须隐藏。
+        """
+        try:
+            await self.browser.page.evaluate(
+                """() => {
+                    document.querySelectorAll('div, span').forEach(e => {
+                        const t = (e.innerText || '').trim();
+                        if (!t || t.length > 60) return;      // 跳过容器级元素
+                        if (e.querySelector('video')) return; // 绝不碰包含视频的节点
+                        const r = e.getBoundingClientRect();
+                        if (r.height > 0 && r.height < 120 &&
+                            (t.includes('因浏览器限制') || t === '打开声音' ||
+                             t === '点击打开声音')) {
+                            e.style.visibility = 'hidden';
+                        }
+                    });
+                }"""
+            )
+        except Exception as exc:  # noqa: BLE001
+            logger.debug("隐藏播放器浮层失败: %s", exc)
+
     # ── 截图 ──────────────────────────────────────────────────────
     async def screenshot_at(
         self, points: list[float], out_dir: Path, prefix: str = "frame"
     ) -> list[dict[str, Any]]:
         """按给定秒数 seek 并截图（仅视频区域）。"""
         out_dir.mkdir(parents=True, exist_ok=True)
-        idx = await self.browser.page.evaluate(
-            "() => Array.from(document.querySelectorAll('video')).findIndex(v => v.readyState >= 2)"
-        )
-        if idx is None or idx < 0:
+        idx = await self._find_video_index()
+        if idx < 0:
             raise RuntimeError("页面上没有可播放的 <video> 元素，无法截图")
+
+        # 先确保在播放，否则截到的是封面和播放按钮
+        await self._ensure_playing(idx)
 
         results: list[dict[str, Any]] = []
         for t in points:
             await self.browser.page.evaluate(
                 """async ([i, t]) => {
                     const v = document.querySelectorAll('video')[i];
-                    v.pause();
                     v.currentTime = t;
                     await new Promise(res => {
                         const f = () => { v.removeEventListener('seeked', f); res(); };
                         v.addEventListener('seeked', f);
                         setTimeout(res, 4000);
                     });
+                    // 保持播放状态：暂停时播放器会叠加播放按钮，污染截图
+                    v.muted = true;
+                    try { await v.play(); } catch (e) {}
+                    await new Promise(r => setTimeout(r, 250));
                 }""",
                 [idx, t],
             )
-            await asyncio.sleep(0.8)
             path = out_dir / f"{prefix}_{t:06.2f}s.png"
+            await self._hide_player_ui()
             try:
                 await self.browser.page.locator("video").nth(idx).screenshot(
                     path=str(path), timeout=8000
