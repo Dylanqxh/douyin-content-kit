@@ -112,9 +112,9 @@ async def extract_video(url: str, frames: int = 8, model: str = "small") -> str:
     shots = await ex.screenshot_at(points, img_dir)
 
     segments = []
-    src = meta.get("audio_url") or meta.get("merged_url")
+    src = meta.get("merged_url") or meta.get("audio_url")
     if src:
-        ext = "m4a" if meta.get("audio_url") else "mp4"
+        ext = "mp4" if src == meta.get("merged_url") else "m4a"
         try:
             media = await ex.download_media(src, media_dir / f"media.{ext}")
             tr = Transcriber(model_size=model, language="zh")

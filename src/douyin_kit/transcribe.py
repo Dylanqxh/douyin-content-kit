@@ -53,6 +53,7 @@ class Transcriber:
         api_key: Optional[str] = None,
         api_base: Optional[str] = None,
         api_model: str = "whisper-1",
+        vad_filter: bool = True,
     ) -> None:
         self.backend = backend
         self.model_size = model_size
@@ -62,6 +63,7 @@ class Transcriber:
         self.api_key = api_key or os.getenv("OPENAI_API_KEY")
         self.api_base = (api_base or os.getenv("OPENAI_BASE_URL") or "https://api.openai.com/v1").rstrip("/")
         self.api_model = api_model
+        self.vad_filter = vad_filter
         self._model = None
 
     # ── 本地 faster-whisper ──────────────────────────────────────
@@ -101,7 +103,7 @@ class Transcriber:
         segments, info = model.transcribe(
             str(media),
             language=self.language,
-            vad_filter=True,
+            vad_filter=self.vad_filter,
             beam_size=5,
         )
         out: list[Segment] = []

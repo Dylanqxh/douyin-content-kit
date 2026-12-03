@@ -98,11 +98,19 @@ class VideoExtractor:
         music = ad.get("music") or {}
         author = ad.get("author") or {}
         ct = ad.get("create_time")
+        video_info = ad.get("video") or {}
 
+        # 权威地址：详情接口的 play_addr（一定是当前视频的流）。
+        # 不能只依赖网络监听——抖音页面会预加载相邻视频，
+        # 连续处理多个视频时会把「上一个视频的流」误认成当前视频（实测串号）。
+        play_urls = (video_info.get("play_addr") or {}).get("url_list") or []
+        play_url = play_urls[0] if play_urls else None
+
+        # 独立音频流（体积小）只在网络监听里出现，但存在串号风险；
+        # 这里保留为兜底，正常优先使用 detail 的合流地址。
         audio_url = next((u for u in reversed(flows) if "media-audio" in u), None)
-        # 视频流路径有多种变体：tos-cn-ve-15、tos-cn-ve-0015c800 等。
-        # 优先选 /video/tos/ 的完整流；mps-cdn 多为分片，下载后往往无法直接转录。
-        merged_url = next(
+
+        merged_url = play_url or next(
             (u for u in reversed(flows) if "/video/tos/" in u),
             None,
         ) or next((u for u in reversed(flows) if "media-video" in u), None)

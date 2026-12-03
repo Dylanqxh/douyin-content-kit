@@ -197,11 +197,13 @@ def video_extract(
 
         media_path = None
         if not no_transcribe:
-            src_url = meta.get("audio_url") or meta.get("merged_url")
+            # 优先用详情接口给的合流地址（一定属于当前视频）；
+            # 网络监听得到的独立音频流可能串号，只作兜底。
+            src_url = meta.get("merged_url") or meta.get("audio_url")
             if not src_url:
                 click.echo("⚠ 未抓到媒体流，跳过转录（可重试或检查登录态）")
             else:
-                ext = "m4a" if meta.get("audio_url") else "mp4"
+                ext = "mp4" if src_url == meta.get("merged_url") else "m4a"
                 click.echo(f"→ 下载媒体（{ext}）…")
                 try:
                     media_path = await ex.download_media(src_url, media_dir / f"media.{ext}")
