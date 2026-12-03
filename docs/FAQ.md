@@ -44,6 +44,23 @@ PLAYWRIGHT_DOWNLOAD_HOST=https://npmmirror.com/mirrors/playwright playwright ins
 媒体 URL 带签名且有时效。本项目在**解析后立即下载**，正常不会 403。
 如果你手动复制 URL 隔很久再用，一定会失效——必须现抓现用。
 
+### Q: 一次处理很多视频
+
+```bash
+# 方式一：直接传多个链接
+douyin-kit video batch <url1> <url2> <url3>
+
+# 方式二：从文件读取（每行一个，# 开头为注释）
+douyin-kit video batch --file urls.txt
+
+# 方式三：直接抓某个账号的主页作品
+douyin-kit video batch --user <主页url> --limit 20
+```
+
+- 批量结束会在输出目录生成 `index.md` 汇总表（时长/截图数/转录段数/状态）。
+- **单个失败不影响其它**，失败原因会写进索引。
+- 相邻视频默认间隔 2 秒，用 `--delay` 调整。不建议低于 1 秒，容易触发风控。
+
 ### Q: 截图是黑屏 / 只有播放按钮
 
 - 黑屏：seek 后还没渲染完。本项目已等待 `seeked` 事件 + 0.8s，若仍黑屏可加大等待。

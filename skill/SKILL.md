@@ -21,11 +21,15 @@ douyin-kit dm list
 douyin-kit dm read <联系人> --limit 20
 douyin-kit dm send <联系人> "<内容>"
 
-# 视频一键提取（截图 + 转录 + 报告）
+# 视频一键提取（截图 + 画面文字 + 转录 + 报告）
 douyin-kit video extract <url>
 douyin-kit video extract <url> --at 0,3,8,30,60
 douyin-kit video extract <url> --no-transcribe
 douyin-kit video extract <url> --backend api --api-key sk-xxx
+
+# 批量
+douyin-kit video batch <url1> <url2> <url3>
+douyin-kit video batch --user <主页url> --limit 10
 
 # 账号主页作品列表
 douyin-kit profile list <主页url> --limit 20

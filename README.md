@@ -42,7 +42,7 @@
 | 🎙️ **语音转录** | 本地 `faster-whisper`（免费离线），或任意 OpenAI 兼容 API | 同上 |
 | 🖼️ **画面文字** | OCR 识别烧录字幕，补足「信息在画面上」的教程类视频 | 同上 |
 | 📝 **报告生成** | 元数据表 + 分镜表（截图 / 画面文字 / 口播三栏对照）+ 全文转录 | 同上 |
-| 📚 **主页批量** | 抓取账号主页作品列表（ID + 标题） | `douyin-kit profile list` |
+| 📚 **主页批量** | 抓取账号主页作品列表（ID + 标题），可一键批量处理 | `douyin-kit video batch --user ...` |
 | 🤖 **MCP Server** | 作为工具接入 WorkBuddy / Claude / Cursor 等 Agent | `python -m douyin_kit.mcp_server` |
 
 > **核心价值**：把「刷视频 → 看内容 → 记笔记」变成一条可复现、可批量的命令。
@@ -207,6 +207,24 @@ output/
 | `--backend local\|api` | 转录后端 | `local` |
 | `--model NAME` | 模型名或本地模型目录 | `small` |
 | `--language zh` | 转录语言 | `zh` |
+
+### `video batch` · 批量
+
+| 用法 | 说明 |
+|:---|:---|
+| `douyin-kit video batch <url1> <url2> ...` | 直接传多个链接 |
+| `douyin-kit video batch --file urls.txt` | 从文件读取（每行一个，`#` 开头为注释） |
+| `douyin-kit video batch --user <主页url> --limit 10` | 抓账号主页作品批量处理 |
+
+批量结束会生成 `index.md` 汇总表：
+
+| # | 视频 | 时长 | 截图 | 转录 | 状态 |
+|---|---|---|---|---|---|
+| 1 | [秋日里的青山绿野](…/report.md) | 22.53s | 2 | 0 段 | ✅ |
+| 2 | [这次劲好像使大了](…/report.md) | 22.27s | 2 | 18 段 | ✅ |
+| 3 | https://www.douyin.com/video/7185912 | - | - | - | ❌ 未能解析视频 ID |
+
+单个失败不影响其它，失败原因会记在索引里。用 `--delay` 控制间隔（默认 2 秒）。
 
 ### `profile` · 账号主页
 
